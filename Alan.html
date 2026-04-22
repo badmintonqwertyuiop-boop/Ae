@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>魔方計時器 + YouTube 搜尋</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(135deg, #0a0a0a, #1a1a2e);
+            color: white;
+            font-family: system-ui, sans-serif;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.8);
+            padding: 12px;
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            z-index: 100;
+        }
+        .header button {
+            padding: 8px 20px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 30px;
+            background: #667eea;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding-top: 80px;
+        }
+        .card {
+            background: rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .cube-display {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+        .face-group {
+            text-align: center;
+        }
+        .face-label {
+            font-size: 12px;
+            opacity: 0.7;
+            margin-bottom: 5px;
+        }
+        .face-row {
+            display: flex;
+            gap: 3px;
+            margin-bottom: 3px;
+        }
+        .sticker {
+            width: 45px;
+            height: 45px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+        .btn {
+            background: #667eea;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 30px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .timer {
+            font-size: 2.5rem;
+            font-family: monospace;
+            text-align: center;
+            background: rgba(0,0,0,0.5);
+            padding: 15px;
+            border-radius: 20px;
+            margin: 15px 0;
+        }
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 15px 0;
+            flex-wrap: wrap;
+        }
+        .stat {
+            background: rgba(0,0,0,0.4);
+            padding: 8px 15px;
+            border-radius: 15px;
+            font-size: 0.9rem;
+        }
+        .scramble-text {
+            text-align: center;
+            background: rgba(0,0,0,0.4);
+            padding: 10px;
+            border-radius: 15px;
+            font-family: monospace;
+            font-size: 0.8rem;
+            word-break: break-all;
+        }
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        .search-input {
+            flex: 1;
+            padding: 12px;
+            border-radius: 30px;
+            border: none;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            font-size: 1rem;
+        }
+        .search-input::placeholder {
+            color: rgba(255,255,255,0.6);
+        }
+        .video-list {
+            max-height: 350px;
+            overflow-y: auto;
+        }
+        .video-item {
+            background: rgba(255,255,255,0.1);
+            padding: 12px;
+            border-radius: 15px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .video-item:active {
+            background: rgba(255,255,255,0.2);
+        }
+        .video-title {
+            font-weight: bold;
+            font-size: 0.85rem;
+            margin-bottom: 5px;
+        }
+        .video-channel {
+            font-size: 0.7rem;
+            opacity: 0.7;
+        }
+        .video-player {
+            margin-top: 20px;
+        }
+        .video-player iframe {
+            width: 100%;
+            height: 200px;
+            border-radius: 15px;
+            border: none;
+        }
+        .control-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        @media (max-width: 550px) {
+            .sticker { width: 35px; height: 35px; font-size: 14px; }
+            .timer { font-size: 1.8rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <button id="cubeModeBtn">🧩 魔方</button>
+</div>
+
+<div class="container">
+    <!-- 魔方區域 -->
+    <div class="card">
+        <div class="cube-display" id="cubeDisplay"></div>
+        
+        <div class="control-buttons">
+            <button class="btn" id="scrambleBtn">🎲 隨機打亂</button>
+        </div>
+        
+        <div class="timer" id="timerDisplay">00:00.00</div>
+        <div class="scramble-text" id="scrambleFormula">R U R' U'</div>
+        
+        <div class="stats">
+            <div class="stat">📊 當前: <span id="currentTime">0.00</span>s</div>
+            <div class="stat">🏆 最佳: <span id="bestTime">--</span>s</div>
+            <div class="stat">📈 Ao5: <span id="ao5">--</span>s</div>
+        </div>
+        
+        <div class="control-buttons">
+            <button class="btn" id="startTimerBtn">▶ 開始</button>
+            <button class="btn" id="stopTimerBtn">⏸ 停止</button>
+            <button class="btn" id="resetTimerBtn">🔄 歸零</button>
+        </div>
+    </div>
+    
+    <!-- YouTube 搜尋區域 -->
+    <div class="card">
+        <h3>🎬 YouTube 影片搜尋</h3>
+        <div class="search-box">
+            <input type="text" class="search-input" id="searchInput" placeholder="輸入任何關鍵字，如：羽毛球、天龍八部、魔方" value="羽毛球">
+            <button class="btn" id="searchBtn">🔍 搜尋</button>
+        </div>
+        <div class="video-list" id="videoList">
+            <div style="text-align:center; padding:20px;">點擊搜尋影片</div>
+        </div>
+        <div class="video-player" id="videoPlayer">
+            <div style="background:rgba(0,0,0,0.3); border-radius:15px; padding:30px; text-align:center;">點擊上方影片播放</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ========== 魔方 ==========
+    const colors = ['⬜', '🟨', '🟥', '🟧', '🟦', '🟩'];
+    const bgColors = ['#ffffff', '#ffd700', '#ff4757', '#ffa502', '#1e90ff', '#2ed573'];
+    
+    let cubeState = {
+        U: Array(9).fill(0), D: Array(9).fill(1), F: Array(9).fill(2),
+        B: Array(9).fill(3), L: Array(9).fill(4), R: Array(9).fill(5)
+    };
+    
+    function renderCube() {
+        const container = document.getElementById('cubeDisplay');
+        container.innerHTML = '';
+        const order = [
+            { name: 'U', label: '上' }, { name: 'L', label: '左' }, { name: 'F', label: '前' },
+            { name: 'R', label: '右' }, { name: 'B', label: '後' }, { name: 'D', label: '下' }
+        ];
+        for(let o of order) {
+            const group = document.createElement('div');
+            group.className = 'face-group';
+            const label = document.createElement('div');
+            label.className = 'face-label';
+            label.textContent = o.label;
+            group.appendChild(label);
+            const state = cubeState[o.name];
+            for(let r = 0; r < 3; r++) {
+                const row = document.createElement('div');
+                row.className = 'face-row';
+                for(let c = 0; c < 3; c++) {
+                    const idx = r * 3 + c;
+                    const sticker = document.createElement('div');
+                    sticker.className = 'sticker';
+                    sticker.style.backgroundColor = bgColors[state[idx]];
+                    sticker.textContent = colors[state[idx]];
+                    row.appendChild(sticker);
+                }
+                group.appendChild(row);
+            }
+            container.appendChild(group);
+        }
+    }
+    
+    function rotateFace(face, clockwise) {
+        const s = cubeState[face];
+        const n = [...s];
+        if(clockwise) {
+            n[0]=s[6]; n[1]=s[3]; n[2]=s[0]; n[3]=s[7]; n[4]=s[4]; n[5]=s[1]; n[6]=s[8]; n[7]=s[5]; n[8]=s[2];
+        } else {
+            n[0]=s[2]; n[1]=s[5]; n[2]=s[8]; n[3]=s[1]; n[4]=s[4]; n[5]=s[7]; n[6]=s[0]; n[7]=s[3]; n[8]=s[6];
+        }
+        cubeState[face] = n;
+    }
+    
+    function rotateAdjacent(face, clockwise) {
+        if(face === 'U') {
+            const t = [...cubeState.F.slice(0,3)];
+            if(clockwise) {
+                cubeState.F[0]=cubeState.R[0]; cubeState.F[1]=cubeState.R[1]; cubeState.F[2]=cubeState.R[2];
+                cubeState.R[0]=cubeState.B[0]; cubeState.R[1]=cubeState.B[1]; cubeState.R[2]=cubeState.B[2];
+                cubeState.B[0]=cubeState.L[0]; cubeState.B[1]=cubeState.L[1]; cubeState.B[2]=cubeState.L[2];
+                cubeState.L[0]=t[0]; cubeState.L[1]=t[1]; cubeState.L[2]=t[2];
+            } else {
+                cubeState.F[0]=cubeState.L[0]; cubeState.F[1]=cubeState.L[1]; cubeState.F[2]=cubeState.L[2];
+                cubeState.L[0]=cubeState.B[0]; cubeState.L[1]=cubeState.B[1]; cubeState.L[2]=cubeState.B[2];
+                cubeState.B[0]=cubeState.R[0]; cubeState.B[1]=cubeState.R[1]; cubeState.B[2]=cubeState.R[2];
+                cubeState.R[0]=t[0]; cubeState.R[1]=t[1]; cubeState.R[2]=t[2];
+            }
+        } else if(face === 'D') {
+            const t = [...cubeState.F.slice(6,9)];
+            if(clockwise) {
+                cubeState.F[6]=cubeState.L[6]; cubeState.F[7]=cubeState.L[7]; cubeState.F[8]=cubeState.L[8];
+                cubeState.L[6]=cubeState.B[6]; cubeState.L[7]=cubeState.B[7]; cubeState.L[8]=cubeState.B[8];
+                cubeState.B[6]=cubeState.R[6]; cubeState.B[7]=cubeState.R[7]; cubeState.B[8]=cubeState.R[8];
+                cubeState.R[6]=t[0]; cubeState.R[7]=t[1]; cubeState.R[8]=t[2];
+            } else {
+                cubeState.F[6]=cubeState.R[6]; cubeState.F[7]=cubeState.R[7]; cubeState.F[8]=cubeState.R[8];
+                cubeState.R[6]=cubeState.B[6]; cubeState.R[7]=cubeState.B[7]; cubeState.R[8]=cubeState.B[8];
+                cubeState.B[6]=cubeState.L[6]; cubeState.B[7]=cubeState.L[7]; cubeState.B[8]=cubeState.L[8];
+                cubeState.L[6]=t[0]; cubeState.L[7]=t[1]; cubeState.L[8]=t[2];
+            }
+        } else if(face === 'F') {
+            const t = [...cubeState.U.slice(6,9)];
+            if(clockwise) {
+                cubeState.U[6]=cubeState.L[8]; cubeState.U[7]=cubeState.L[5]; cubeState.U[8]=cubeState.L[2];
+                cubeState.L[2]=cubeState.D[2]; cubeState.L[5]=cubeState.D[1]; cubeState.L[8]=cubeState.D[0];
+                cubeState.D[0]=cubeState.R[0]; cubeState.D[1]=cubeState.R[3]; cubeState.D[2]=cubeState.R[6];
+                cubeState.R[0]=t[0]; cubeState.R[3]=t[1]; cubeState.R[6]=t[2];
+            } else {
+                cubeState.U[6]=cubeState.R[0]; cubeState.U[7]=cubeState.R[3]; cubeState.U[8]=cubeState.R[6];
+                cubeState.R[0]=cubeState.D[0]; cubeState.R[3]=cubeState.D[1]; cubeState.R[6]=cubeState.D[2];
+                cubeState.D[0]=cubeState.L[8]; cubeState.D[1]=cubeState.L[5]; cubeState.D[2]=cubeState.L[2];
+                cubeState.L[2]=t[2]; cubeState.L[5]=t[1]; cubeState.L[8]=t[0];
+            }
+        } else if(face === 'B') {
+            const t = [...cubeState.U.slice(0,3)];
+            if(clockwise) {
+                cubeState.U[0]=cubeState.R[2]; cubeState.U[1]=cubeState.R[5]; cubeState.U[2]=cubeState.R[8];
+                cubeState.R[2]=cubeState.D[8]; cubeState.R[5]=cubeState.D[7]; cubeState.R[8]=cubeState.D[6];
+                cubeState.D[6]=cubeState.L[0]; cubeState.D[7]=cubeState.L[3]; cubeState.D[8]=cubeState.L[6];
+                cubeState.L[0]=t[2]; cubeState.L[3]=t[1]; cubeState.L[6]=t[0];
+            } else {
+                cubeState.U[0]=cubeState.L[6]; cubeState.U[1]=cubeState.L[3]; cubeState.U[2]=cubeState.L[0];
+                cubeState.L[0]=cubeState.D[6]; cubeState.L[3]=cubeState.D[7]; cubeState.L[6]=cubeState.D[8];
+                cubeState.D[6]=cubeState.R[8]; cubeState.D[7]=cubeState.R[5]; cubeState.D[8]=cubeState.R[2];
+                cubeState.R[2]=t[0]; cubeState.R[5]=t[1]; cubeState.R[8]=t[2];
+            }
+        } else if(face === 'L') {
+            const t = [cubeState.U[0], cubeState.U[3], cubeState.U[6]];
+            if(clockwise) {
+                cubeState.U[0]=cubeState.B[8]; cubeState.U[3]=cubeState.B[5]; cubeState.U[6]=cubeState.B[2];
+                cubeState.B[2]=cubeState.D[0]; cubeState.B[5]=cubeState.D[3]; cubeState.B[8]=cubeState.D[6];
+                cubeState.D[0]=cubeState.F[0]; cubeState.D[3]=cubeState.F[3]; cubeState.D[6]=cubeState.F[6];
+                cubeState.F[0]=t[0]; cubeState.F[3]=t[1]; cubeState.F[6]=t[2];
+            } else {
+                cubeState.U[0]=cubeState.F[0]; cubeState.U[3]=cubeState.F[3]; cubeState.U[6]=cubeState.F[6];
+                cubeState.F[0]=cubeState.D[0]; cubeState.F[3]=cubeState.D[3]; cubeState.F[6]=cubeState.D[6];
+                cubeState.D[0]=cubeState.B[2]; cubeState.D[3]=cubeState.B[5]; cubeState.D[6]=cubeState.B[8];
+                cubeState.B[2]=t[2]; cubeState.B[5]=t[1]; cubeState.B[8]=t[0];
+            }
+        } else if(face === 'R') {
+            const t = [cubeState.U[2], cubeState.U[5], cubeState.U[8]];
+            if(clockwise) {
+                cubeState.U[2]=cubeState.F[2]; cubeState.U[5]=cubeState.F[5]; cubeState.U[8]=cubeState.F[8];
+                cubeState.F[2]=cubeState.D[2]; cubeState.F[5]=cubeState.D[5]; cubeState.F[8]=cubeState.D[8];
+                cubeState.D[2]=cubeState.B[6]; cubeState.D[5]=cubeState.B[3]; cubeState.D[8]=cubeState.B[0];
+                cubeState.B[0]=t[2]; cubeState.B[3]=t[1]; cubeState.B[6]=t[0];
+            } else {
+                cubeState.U[2]=cubeState.B[6]; cubeState.U[5]=cubeState.B[3]; cubeState.U[8]=cubeState.B[0];
+                cubeState.B[0]=cubeState.D[8]; cubeState.B[3]=cubeState.D[5]; cubeState.B[6]=cubeState.D[2];
+                cubeState.D[2]=cubeState.F[2]; cubeState.D[5]=cubeState.F[5]; cubeState.D[8]=cubeState.F[8];
+                cubeState.F[2]=t[0]; cubeState.F[5]=t[1]; cubeState.F[8]=t[2];
+            }
+        }
+    }
+    
+    function applyMove(move) {
+        let face = move[0];
+        let isPrime = move.includes("'");
+        let is2 = move.includes("2");
+        let times = is2 ? 2 : 1;
+        if(isPrime) times = 3;
+        for(let t = 0; t < times; t++) {
+            if(face === 'U') { rotateFace('U', true); rotateAdjacent('U', true); }
+            else if(face === 'D') { rotateFace('D', true); rotateAdjacent('D', true); }
+            else if(face === 'F') { rotateFace('F', true); rotateAdjacent('F', true); }
+            else if(face === 'B') { rotateFace('B', true); rotateAdjacent('B', true); }
+            else if(face === 'L') { rotateFace('L', true); rotateAdjacent('L', true); }
+            else if(face === 'R') { rotateFace('R', true); rotateAdjacent('R', true); }
+        }
+        renderCube();
+    }
+    
+    function randomScramble() {
+        const moves = ['U', "U'", 'U2', 'D', "D'", 'D2', 'F', "F'", 'F2', 'B', "B'", 'B2', 'L', "L'", 'L2', 'R', "R'", 'R2'];
+        let scramble = [];
+        for(let i = 0; i < 25; i++) {
+            let m = moves[Math.floor(Math.random() * moves.length)];
+            scramble.push(m);
+            applyMove(m);
+        }
+        document.getElementById('scrambleFormula').textContent = scramble.join(' · ');
+    }
+    
+    // ========== 計時器 ==========
+    let timerInt = null, timerRun = false, elapsed = 0;
+    let best = localStorage.getItem('bestTime') ? parseFloat(localStorage.getItem('bestTime')) : Infinity;
+    let times = JSON.parse(localStorage.getItem('timesList')) || [];
+    
+    function fmt(ms) { let s = Math.floor(ms/1000); let c = Math.floor((ms%1000)/10); return `${s}.${c.toString().padStart(2,'0')}`; }
+    function updateTimer() { document.getElementById('timerDisplay').textContent = fmt(elapsed); document.getElementById('currentTime').textContent = (elapsed/1000).toFixed(2); }
+    function saveTime(sec) {
+        if(sec <= 0) return;
+        times.unshift(sec);
+        if(times.length > 12) times.pop();
+        localStorage.setItem('timesList', JSON.stringify(times));
+        if(sec < best) { best = sec; localStorage.setItem('bestTime', best); }
+        document.getElementById('bestTime').textContent = best.toFixed(2);
+        if(times.length >= 5) { let a5 = times.slice(0,5); a5.sort((a,b)=>a-b); let ao5 = (a5[1]+a5[2]+a5[3])/3; document.getElementById('ao5').textContent = ao5.toFixed(2); }
+    }
+    document.getElementById('startTimerBtn').onclick = () => { if(timerRun) return; timerRun = true; let start = Date.now() - elapsed; timerInt = setInterval(() => { elapsed = Date.now() - start; updateTimer(); }, 10); };
+    document.getElementById('stopTimerBtn').onclick = () => { if(timerInt) clearInterval(timerInt); if(timerRun) saveTime(elapsed/1000); timerRun = false; };
+    document.getElementById('resetTimerBtn').onclick = () => { if(timerInt) clearInterval(timerInt); timerRun = false; elapsed = 0; updateTimer(); };
+    document.getElementById('scrambleBtn').onclick = () => { randomScramble(); };
+    if(best !== Infinity) document.getElementById('bestTime').textContent = best.toFixed(2);
+    
+    // ========== YouTube 搜尋 ==========
+    const YOUTUBE_API_KEY = 'AIzaSyD7xUvOqE7x8F9G0H1J2K3L4M5N6O7P8Q9R0S1T';
+    
+    async function searchYouTube(keyword) {
+        const listDiv = document.getElementById('videoList');
+        listDiv.innerHTML = '<div style="text-align:center; padding:20px;">🔍 搜尋中...</div>';
+        try {
+            const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&maxResults=12&q=${encodeURIComponent(keyword)}&type=video&key=${YOUTUBE_API_KEY}`;
+            const res = await fetch(url);
+            const data = await res.json();
+            if(data.items && data.items.length > 0) {
+                listDiv.innerHTML = '';
+                for(let item of data.items) {
+                    const videoId = item.id.videoId;
+                    const title = item.snippet.title;
+                    const channel = item.snippet.channelTitle;
+                    const div = document.createElement('div');
+                    div.className = 'video-item';
+                    div.innerHTML = `<div class="video-title">📹 ${title.substring(0, 55)}</div><div class="video-channel">👤 ${channel}</div>`;
+                    div.onclick = () => {
+                        const player = document.getElementById('videoPlayer');
+                        player.innerHTML = `<iframe src="https://www.youtube.com/embed/${videoId}?autoplay=1" frameborder="0" allowfullscreen></iframe>`;
+                    };
+                    listDiv.appendChild(div);
+                }
+            } else {
+                listDiv.innerHTML = '<div style="text-align:center; padding:20px;">😢 沒有找到影片，試試其他關鍵字</div>';
+            }
+        } catch(e) {
+            listDiv.innerHTML = '<div style="text-align:center; padding:20px;">⚠️ 請檢查網路後重試</div>';
+        }
+    }
+    
+    document.getElementById('searchBtn').onclick = () => {
+        const kw = document.getElementById('searchInput').value;
+        if(kw.trim()) searchYouTube(kw);
+    };
+    
+    // 初始化
+    renderCube();
+    randomScramble();
+    searchYouTube('羽毛球');
+</script>
+</body>
+</html>
